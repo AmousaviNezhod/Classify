@@ -29,6 +29,8 @@ import com.example.notification.ReminderNotificationManager
 import com.example.domain.parser.JsonScheduleParser
 import com.example.domain.parser.PdfScheduleParser
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -61,6 +63,8 @@ class UniversityScheduleRepository(
 ) {
 
     companion object {
+        // The widget job and foreground screen share the PDF cache.
+        private val refreshLock = Mutex()
         private const val TAG = "UniversityScheduleRepo"
         const val KEY_SOURCE_URL = "source_url"
         const val KEY_INPUT_JSON = "input_schedule_json"
@@ -118,7 +122,7 @@ class UniversityScheduleRepository(
     fun getFastCachedEduWeekConfig(): EducationalWeekConfig {
         val refJdn = prefs.getLong(KEY_FAST_REF_JDN, PersianCalendarHelper.getTodayJdn())
         val refNum = prefs.getInt(KEY_FAST_REF_NUM, 1).coerceAtLeast(1)
-        return EducationalWeekConfig(refJdn, refNum)
+        return EducationalWeekConfig(refJdn, refNum, prefs.contains(KEY_FAST_REF_NUM))
     }
 
     // ----------------------------------------------------
@@ -147,7 +151,7 @@ class UniversityScheduleRepository(
         ) { jdnStr, numStr ->
             val refJdn = jdnStr?.toLongOrNull() ?: prefs.getLong(KEY_FAST_REF_JDN, PersianCalendarHelper.getTodayJdn())
             val refNum = (numStr?.toIntOrNull() ?: prefs.getInt(KEY_FAST_REF_NUM, 1)).coerceAtLeast(1)
-            EducationalWeekConfig(refJdn, refNum)
+            EducationalWeekConfig(refJdn, refNum, numStr != null || prefs.contains(KEY_FAST_REF_NUM))
         }.flowOn(Dispatchers.IO)
     }
 
@@ -518,7 +522,10 @@ class UniversityScheduleRepository(
     // SYNC & FETCH WORKFLOW (Incremental)
     // ----------------------------------------------------
 
-    suspend fun checkAndUpdateSchedule(forceRedownload: Boolean = false): Result<Boolean> = withContext(Dispatchers.IO) {
+    suspend fun checkAndUpdateSchedule(forceRedownload: Boolean = false): Result<Boolean> =
+        refreshLock.withLock { refreshCatalog(forceRedownload) }
+
+    private suspend fun refreshCatalog(forceRedownload: Boolean): Result<Boolean> = withContext(Dispatchers.IO) {
         try {
             _updateStatus.value = UpdateStatus.Progress("در حال دریافت فهرست فایل‌ها...")
 

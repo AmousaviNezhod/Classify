@@ -1,0 +1,9 @@
+Classify 2.5 includes TinyASR (TelegramMessenger), Persian fa.tzf.gz and the
+native inference library from https://github.com/dkaraush/tinyasr
+at c2e03f26442ab2e4b9e14c3919a85eede2f86d84, under Apache License 2.0 (LICENSE.txt).
+Model card https://huggingface.co/TelegramMessenger/TinyASR
+The original compressed weights are renamed fa.bin and vad.bin. No weights
+were changed. Native libraries link the upstream Rust code with Classify JNI.
+Silero VAD is distributed under the MIT license (SILERO.txt).
+Upstream training data attribution includes YODAS v3, ESPnet, CC BY 3.0
+https://huggingface.co/datasets/espnet/yodas3

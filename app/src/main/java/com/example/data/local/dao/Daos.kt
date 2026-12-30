@@ -27,6 +27,9 @@ interface ScheduleDao {
     @Query("SELECT * FROM schedule_classes WHERE scheduleId = :scheduleId ORDER BY dayIndex ASC, startTime ASC")
     suspend fun getClassesDirect(scheduleId: String): List<ScheduleClassEntity>
 
+    @Query("SELECT * FROM schedule_classes WHERE scheduleId = :scheduleId AND dayIndex = :day")
+    suspend fun getClassesForDay(scheduleId: String, day: Int): List<ScheduleClassEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSchedule(schedule: ScheduleEntity)
 

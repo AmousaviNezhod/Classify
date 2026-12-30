@@ -86,10 +86,15 @@ fun TodayScreen(
     onNavigateToCourses: (Int) -> Unit = {},
     onOpenCourseDetail: (ScheduleClass) -> Unit,
     onToggleTaskDone: (CourseTask) -> Unit,
+    initialDay: Long? = null,
+    onInitialDayShown: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val todayJdn = remember { PersianCalendarHelper.getTodayJdn() }
-    var selectedJdn by remember { mutableLongStateOf(todayJdn) }
+    var todayJdn by remember { mutableLongStateOf(PersianCalendarHelper.getTodayJdn()) }
+    var selectedJdn by remember { mutableLongStateOf(initialDay ?: todayJdn) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (initialDay != null) onInitialDayShown()
+    }
     val isToday = selectedJdn == todayJdn
 
     val selectedDayIndex = remember(selectedJdn) { PersianCalendarHelper.getDayOfWeekIndex(selectedJdn) }
@@ -105,7 +110,17 @@ fun TodayScreen(
     var showWeekEditorDialog by remember { mutableStateOf(false) }
     var showDatePickerDialog by remember { mutableStateOf(false) }
 
-    val nowTimeStr = remember { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) }
+    val clock = remember { SimpleDateFormat("HH:mm", Locale.US) }
+    var nowTimeStr by remember { mutableStateOf(clock.format(Date())) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            val day = PersianCalendarHelper.getTodayJdn()
+            if (selectedJdn == todayJdn) selectedJdn = day
+            todayJdn = day
+            nowTimeStr = clock.format(Date())
+            kotlinx.coroutines.delay(30000)
+        }
+    }
 
     // Filter classes for the selected day AND respecting educational week parity
     val dayClasses = remember(myClasses, selectedDayIndex, currentWeekNumber) {
@@ -117,7 +132,7 @@ fun TodayScreen(
     // Next class calculation (active when viewing Today)
     val nextClass = remember(dayClasses, nowTimeStr, isToday) {
         if (!isToday) null
-        else dayClasses.firstOrNull { it.endTime >= nowTimeStr } ?: dayClasses.firstOrNull()
+        else dayClasses.firstOrNull { it.endTime > nowTimeStr }
     }
 
     // Upcoming important events
@@ -145,13 +160,15 @@ fun TodayScreen(
         // 1. Compact Educational Calendar Strip with day navigation
         item {
             EducationalCalendarStrip(
+                selectedJdn = selectedJdn,
+                todayJdn = todayJdn,
+                onPick = { selectedJdn = it },
+                configured = educationalWeekConfig.configured,
                 dayName = selectedDayName,
                 dateFormatted = selectedJalali.formatted,
                 weekNumber = currentWeekNumber,
                 parity = currentParity,
                 isToday = isToday,
-                onPreviousDay = { selectedJdn -= 1 },
-                onNextDay = { selectedJdn += 1 },
                 onTodayClick = { selectedJdn = todayJdn },
                 onOpenDatePicker = { showDatePickerDialog = true },
                 onOpenWeekEditor = { showWeekEditorDialog = true },
@@ -159,82 +176,12 @@ fun TodayScreen(
             )
         }
 
-        // 2. Today / Selected Day Dashboard Hero
-        item {
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 0.dp,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.8f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .revealOnEnter(index = 1)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = if (isToday) "برنامهٔ امروز ($selectedDayName)" else "برنامهٔ $selectedDayName",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "${selectedJalali.formattedFull} · هفته $currentWeekNumber ($currentParity)",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (isToday) {
-                            Surface(
-                                shape = MaterialTheme.shapes.small,
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        Icons.Default.AccessTime,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(15.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = PersianTextNormalizer.toPersianDigits(nowTimeStr),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        TodaySummaryPill(
-                            count = dayClasses.size,
-                            label = if (isToday) "کلاس امروز" else "کلاس این روز",
-                            modifier = Modifier.weight(1f)
-                        )
-                        TodaySummaryPill(
-                            count = upcomingEvents.size,
-                            label = "رویداد پیش‌رو",
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+        if (!educationalWeekConfig.configured) item {
+            Surface(onClick = { showWeekEditorDialog = true }, color = MaterialTheme.colorScheme.primary,
+                shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp)) {
+                    Text("الان هفتهٔ چندم ترمه؟", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("یک‌بار تنظیم کن تا کلاس‌های زوج و فرد درست نمایش داده بشن.", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -281,11 +228,12 @@ fun TodayScreen(
         }
 
         // 4. Classes Timeline
-        if (dayClasses.isNotEmpty()) {
+        val remainingClasses = dayClasses.filterNot { it === nextClass }
+        if (remainingClasses.isNotEmpty()) {
             item {
-                SectionHeader(title = "کلاس‌های $selectedDayName ($currentParity)")
+                SectionHeader(title = if (nextClass == null) "کلاس‌های $selectedDayName ($currentParity)" else "سایر کلاس‌های امروز")
             }
-            items(dayClasses, key = { it.id.ifBlank { it.semanticKey + it.startTime } }) { itemClass ->
+            items(remainingClasses, key = { it.id.ifBlank { it.semanticKey + it.startTime } }) { itemClass ->
                 TodayClassRowCard(
                     scheduleClass = itemClass,
                     isCurrentOrNext = isToday && itemClass == nextClass,
@@ -429,7 +377,7 @@ fun TodayScreen(
 
     if (showWeekEditorDialog) {
         EducationalWeekEditDialog(
-            currentWeekNumber = currentWeekNumber,
+            currentWeekNumber = educationalWeekConfig.getWeekForDate(todayJdn),
             onDismiss = { showWeekEditorDialog = false },
             onSave = { newNum ->
                 onSetEducationalWeek(newNum)
@@ -452,146 +400,53 @@ fun TodayScreen(
 
 @Composable
 private fun EducationalCalendarStrip(
+    selectedJdn: Long,
+    todayJdn: Long,
+    onPick: (Long) -> Unit,
+    configured: Boolean,
     dayName: String,
     dateFormatted: String,
     weekNumber: Int,
     parity: String,
     isToday: Boolean,
-    onPreviousDay: () -> Unit,
-    onNextDay: () -> Unit,
     onTodayClick: () -> Unit,
     onOpenDatePicker: () -> Unit,
     onOpenWeekEditor: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Previous day button (in Persian RTL: ArrowForward points to the right / backward)
-            IconButton(
-                onClick = onPreviousDay,
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "روز قبل",
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+    val saturday = selectedJdn - PersianCalendarHelper.getDayOfWeekIndex(selectedJdn)
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).clickable(onClick = onOpenDatePicker)) {
+                Text("$dayName، $dateFormatted", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                if (!isToday) Text("بازگشت به امروز", Modifier.clickable(onClick = onTodayClick).padding(vertical = 5.dp),
+                    style = MaterialTheme.typography.labelLarge)
             }
-
-            // Center Info Surface: 2-line clean layout preventing word/letter breaks
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 4.dp)
-                    .clickable(onClick = onOpenWeekEditor)
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = "$dayName، $dateFormatted",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            text = "هفته آموزشی ${PersianTextNormalizer.toPersianDigits(weekNumber.toString())}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (parity.isNotBlank()) {
-                            Text(
-                                text = " • ",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                            Text(
-                                text = parity,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                color = if (PersianCalendarHelper.isEvenWeek(weekNumber))
-                                    MaterialTheme.colorScheme.primary
-                                else
-                                    MaterialTheme.colorScheme.secondary
-                            )
+            IconButton(onClick = onOpenDatePicker) { Icon(Icons.Default.CalendarMonth, "انتخاب تاریخ") }
+        }
+        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Column(Modifier.padding(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { onPick(selectedJdn - 7) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "هفته قبل") }
+                    Text(if (configured) "هفتهٔ آموزشی ${PersianTextNormalizer.toPersianDigits(weekNumber.toString())}  ·  $parity" else "تنظیم هفتهٔ آموزشی",
+                        Modifier.weight(1f).clickable(onClick = onOpenWeekEditor).padding(vertical = 10.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.titleSmall)
+                    IconButton(onClick = { onPick(selectedJdn + 7) }) { Icon(Icons.AutoMirrored.Filled.ArrowForward, "هفته بعد") }
+                }
+                Row {
+                    listOf("ش","ی","د","س","چ","پ","ج").forEachIndexed { index, label ->
+                        val date = saturday + index
+                        val chosen = date == selectedJdn
+                        Surface(onClick = { onPick(date) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(24.dp),
+                            color = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = if (date == todayJdn) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null) {
+                            Column(Modifier.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(label, style = MaterialTheme.typography.labelSmall)
+                                Text(PersianTextNormalizer.toPersianDigits(PersianCalendarHelper.jdnToJalali(date).day.toString()),
+                                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
-                }
-            }
-
-            // Next day button (in Persian RTL: ArrowBack points to the left / forward)
-            IconButton(
-                onClick = onNextDay,
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "روز بعد",
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            // Calendar picker icon
-            IconButton(
-                onClick = onOpenDatePicker,
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    Icons.Default.CalendarMonth,
-                    contentDescription = "انتخاب تاریخ مستقیم",
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            // Quick Today jump button
-            if (!isToday) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .padding(start = 2.dp)
-                        .clickable(onClick = onTodayClick)
-                ) {
-                    Text(
-                        text = "امروز",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                    )
                 }
             }
         }
@@ -687,32 +542,6 @@ private fun DayOverviewHeroCard(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun TodaySummaryPill(count: Int, label: String, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp)
-        ) {
-            Text(
-                text = PersianTextNormalizer.toPersianDigits(count.toString()),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }

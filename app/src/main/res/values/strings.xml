@@ -17,4 +17,6 @@
     <string name="wednesday">چهارشنبه</string>
     <string name="thursday">پنج‌شنبه</string>
     <string name="friday">جمعه</string>
+    <string name="widget_name">برنامهٔ روزانه</string>
+    <string name="widget_description">ساعت و محل کلاس‌ها، مرور روزهای هفته و به‌روزرسانی از دانشگاه</string>
 </resources>

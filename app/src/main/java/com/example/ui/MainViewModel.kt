@@ -26,6 +26,7 @@ import com.example.domain.manager.FullBackupData
 import com.example.widget.ScheduleWidgetProvider
 import com.example.domain.parser.JsonScheduleParser
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -71,16 +72,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
-            initialValue = repository.getFastCachedUniversitySchedule()
+            initialValue = null
         )
 
     val mySchedule: StateFlow<NormalizedSchedule?> = combine(
         repository.inputJsonFlow,
-        repository.universityScheduleFlow
+        schedule
     ) { json, catalog ->
         val parsed = JsonScheduleParser.parse(json, UniversityScheduleRepository.SCHEDULE_ID_INPUT).getOrNull()
         if (parsed == null) null else enrichMySchedule(parsed, catalog)
-    }
+    }.flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -97,6 +98,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setEducationalWeek(weekNumber: Int, forJdn: Long = PersianCalendarHelper.getTodayJdn()) {
         viewModelScope.launch {
             repository.setEducationalWeekConfig(forJdn, weekNumber)
+            ScheduleWidgetProvider.updateAllWidgets(getApplication())
         }
     }
 
@@ -182,6 +184,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun triggerUpdate(forceRedownload: Boolean = false) {
         viewModelScope.launch {
             repository.checkAndUpdateSchedule(forceRedownload)
+            ScheduleWidgetProvider.updateAllWidgets(getApplication())
             refreshStorageStats()
             loadComparison()
         }
@@ -226,6 +229,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val inputStream = contentResolver.openInputStream(uri)
                 if (inputStream != null) {
                     repository.importManualPdf(fileName, inputStream)
+                    ScheduleWidgetProvider.updateAllWidgets(getApplication())
                     refreshStorageStats()
                     loadComparison()
                 }
@@ -254,6 +258,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateInputJson(json: String) {
+        viewModelScope.launch(Dispatchers.Default) { processImport(json) }
+    }
+
+    private fun processImport(json: String) {
         val parsedResult = JsonScheduleParser.parse(json, UniversityScheduleRepository.SCHEDULE_ID_INPUT)
         val imported = parsedResult.getOrNull()
         if (parsedResult.isFailure || imported?.classes.isNullOrEmpty()) {
@@ -273,6 +281,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             repository.setInputJson(enrichedJson)
+            ScheduleWidgetProvider.updateAllWidgets(getApplication())
             repository.showSuccessMessage(
                 if (catalog.isEmpty()) "برنامه ذخیره شد؛ برای تطبیق محل کلاس‌ها ابتدا داده‌های PDF دانشگاه را دریافت کنید."
                 else "برنامه ذخیره و با اطلاعات استاد و محل کلاس‌های دانشگاه تطبیق داده شد."
@@ -284,23 +293,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun addCourseOffering(course: ScheduleClass) {
         val existing = JsonScheduleParser.parse(inputJson.value, UniversityScheduleRepository.SCHEDULE_ID_INPUT)
             .getOrNull()?.classes.orEmpty()
-        val canonicalCourse = schedule.value?.classes?.firstOrNull {
-            ScheduleOfferingIdentity.key(it) == ScheduleOfferingIdentity.key(course)
-        } ?: course
-        val offeringKey = ScheduleOfferingIdentity.key(canonicalCourse)
+        val offeringKey = ScheduleOfferingIdentity.key(course)
         if (existing.any { ScheduleOfferingIdentity.key(it) == offeringKey }) return
-        saveCourseOfferings(existing + canonicalCourse)
+        saveCourseOfferings(existing + course)
     }
 
     fun removeCourseOffering(course: ScheduleClass) {
-        val offeringKey = ScheduleOfferingIdentity.key(course)
-        val existing = JsonScheduleParser.parse(inputJson.value, UniversityScheduleRepository.SCHEDULE_ID_INPUT)
-            .getOrNull()?.classes.orEmpty()
-        saveCourseOfferings(existing.filterNot { ScheduleOfferingIdentity.key(it) == offeringKey })
+        val json = inputJson.value
+        val catalog = schedule.value
+        viewModelScope.launch(Dispatchers.Default) {
+            val parsed = JsonScheduleParser.parse(json, UniversityScheduleRepository.SCHEDULE_ID_INPUT)
+                .getOrNull() ?: return@launch
+            val key = ScheduleOfferingIdentity.key(course)
+            val display = enrichMySchedule(parsed, catalog)
+            val remaining = parsed.classes.filterIndexed { index, item ->
+                ScheduleOfferingIdentity.key(item) != key && ScheduleOfferingIdentity.key(display.classes[index]) != key
+            }
+            if (remaining.size < parsed.classes.size && inputJson.value == json) saveCourseOfferings(remaining)
+        }
     }
 
     private fun saveCourseOfferings(classes: List<ScheduleClass>) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             if (classes.isEmpty()) {
                 repository.setInputJson("")
                 repository.showSuccessMessage("همهٔ درس‌ها حذف شدند.")
@@ -334,21 +348,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun upsertEvent(event: CourseEvent) {
         viewModelScope.launch {
             repository.upsertEvent(event)
-            ScheduleWidgetProvider.updateAllWidgets(getApplication())
         }
     }
 
     fun deleteEvent(eventId: String) {
         viewModelScope.launch {
             repository.deleteEvent(eventId)
-            ScheduleWidgetProvider.updateAllWidgets(getApplication())
         }
     }
 
     fun toggleEventCompleted(event: CourseEvent) {
         viewModelScope.launch {
             repository.toggleEventCompleted(event)
-            ScheduleWidgetProvider.updateAllWidgets(getApplication())
         }
     }
 
@@ -524,6 +535,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setTheme(mode: String) {
         viewModelScope.launch {
             repository.setThemeMode(mode)
+            ScheduleWidgetProvider.updateAllWidgets(getApplication())
         }
     }
 
@@ -535,6 +547,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun clearCache() {
         viewModelScope.launch {
             repository.clearCachedSchedule()
+            ScheduleWidgetProvider.updateAllWidgets(getApplication())
             _comparisonSummary.value = null
             refreshStorageStats()
         }
@@ -550,6 +563,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun deletePdf(pdf: DownloadedPdfEntity) {
         viewModelScope.launch {
             repository.deletePdf(pdf)
+            ScheduleWidgetProvider.updateAllWidgets(getApplication())
             refreshStorageStats()
             loadComparison()
         }
@@ -588,6 +602,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun resetAllData() {
         viewModelScope.launch {
             repository.resetAllData()
+            ScheduleWidgetProvider.updateAllWidgets(getApplication())
             _comparisonSummary.value = null
             refreshStorageStats()
         }

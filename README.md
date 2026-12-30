@@ -2,13 +2,27 @@
 
 یک اپلیکیشن بومی اندروید مدرن، سریع و هوشمند برای برنامه‌ریزی تحصیلی، مدیریت کلاس‌ها، امتحانات، تکالیف و پایش تغییرات برنامه دانشگاه.
 
-[![Version](https://img.shields.io/badge/version-2.3-brightgreen.svg)](https://github.com/AmousaviNezhod/Classify/releases/tag/v2.3)
+[![Version](https://img.shields.io/badge/version-2.5-brightgreen.svg)](https://github.com/AmousaviNezhod/Classify/releases/tag/v2.5)
 [![Platform](https://img.shields.io/badge/platform-Android-green.svg)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.2+-blue.svg)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-purple.svg)](https://developer.android.com/jetpack/compose)
 [![Material3](https://img.shields.io/badge/Design-Material%203%20Glass-teal.svg)](https://m3.material.io)
 
 ---
+
+## جزوهٔ کلاس در نسخهٔ ۲.۵
+
+از تب **جزوه** نام درس را انتخاب کنید یا عنوان جلسه را بنویسید. با اجازهٔ حاضران ضبط را شروع کنید یا یک فایل صوتی از گوشی انتخاب کنید. ضبط هنگام خروج از صفحه ادامه دارد و از اعلان اندروید هم می‌توانید آن را متوقف کنید.
+
+- مدل فارسی [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) همراه برنامه نصب می‌شود و بدون اینترنت کار می‌کند. دیکتهٔ وظایف هم از همین مدل استفاده می‌کند.
+- در هر جلسه می‌توانید صدای اصلی را پخش، ذخیره یا به اشتراک بگذارید و متن را جداگانه کپی یا ذخیره کنید.
+- گزینهٔ «کپی متن با پرامپت خلاصه‌سازی» متن و درخواست تهیهٔ جزوه، نکات مهم، تکالیف و سؤال‌های مرور را آماده می‌کند. خروجی را به دستیار هوش مصنوعی دلخواه خود بدهید. برنامه خودش چیزی برای هوش مصنوعی ارسال نمی‌کند.
+- برای جلسه‌های طولانی می‌توانید متن کامل همراه با پرامپت را به صورت فایل TXT ذخیره کنید. پیش از ارسال، اطلاعات خصوصی را بررسی کنید.
+- هر ساعت ضبط WAV حدود ۱۱۵ مگابایت فضا می‌خواهد. صدا و متن در حافظهٔ خصوصی برنامه نگهداری می‌شوند و در نسخهٔ پشتیبان JSON نیستند. پیش از حذف برنامه فایل‌های مهم را جداگانه ذخیره کنید.
+
+این انتشار ویجت روزانه، نمایش هفته‌های زوج و فرد، انتخاب جداگانهٔ جلسه‌های نظری و عملی و بهبود سرعت فهرست دروس را هم شامل می‌شود. از تنظیمات می‌توانید ویجت را به صفحهٔ اصلی اضافه کنید.
+
+[راهنمای ساخت کتابخانهٔ بومی و مشخصات مدل](native/README.md)
 
 ## 🌟 چه چیزهایی در نسخه ۲.۳ جدید است؟ (What's New in v2.3)
 
@@ -181,7 +195,7 @@ app/build/outputs/apk/release/app-release.apk
 
 ## 📦 دانلود فایل نصب (Download APK)
 
-آخرین نسخه اپلیکیشن (v2.3) را می‌توانید مستقیماً از بخش [Releases در گیت‌هاب](https://github.com/AmousaviNezhod/Classify/releases) دانلود و نصب کنید.
+آخرین نسخه اپلیکیشن (v2.5) را می‌توانید مستقیماً از بخش [Releases در گیت‌هاب](https://github.com/AmousaviNezhod/Classify/releases) دانلود و نصب کنید.
 
 ---
 

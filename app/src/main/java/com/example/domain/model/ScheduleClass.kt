@@ -56,11 +56,11 @@ data class ScheduleClass(
 
     val isPractical: Boolean
         get() {
+            if (notes.contains("نظری") || notes.contains("تئوری")) return false
             if (notes.contains("عملی") || notes.contains("کارگاه") || notes.contains("آزمایشگاه") || notes.contains("سایت") || notes.contains("پروژه")) return true
             if (classroom.contains("کارگاه") || classroom.contains("سایت") || classroom.contains("آزمایشگاه")) return true
             if (courseName.contains("کارگاه") || courseName.contains("آزمایشگاه")) return true
-            if (notes.contains("نظری") || notes.contains("تئوری")) return false
-            return durationMinutes >= 180
+            return durationMinutes >= 150
         }
 
     val isTheoretical: Boolean
@@ -89,6 +89,9 @@ data class ScheduleClass(
             parity.contains("فرد") -> WeekParity.ODD
             else -> WeekParity.ALL
         }
+
+    fun conflictsWithWeek(other: ScheduleClass) =
+        weekParity != WeekParity.ALL && other.weekParity != WeekParity.ALL && weekParity != other.weekParity
 
     val parityLabel: String
         get() = weekParity.titleFa

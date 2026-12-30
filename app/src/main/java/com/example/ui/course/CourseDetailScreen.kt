@@ -353,7 +353,7 @@ private fun CourseHeaderCard(
                         )
                     }
                 }
-                if (course.parity.isNotBlank()) {
+                if (course.parity.isNotBlank() && sessions.all { it.parity == course.parity }) {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
                         color = MaterialTheme.colorScheme.secondaryContainer
@@ -410,18 +410,18 @@ private fun CourseHeaderCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            session.dayOfWeek,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(session.dayOfWeek, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            Text(listOf(session.sessionTypeLabel, session.parity).filter { it.isNotBlank() }.joinToString(" · "),
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         Text(
                             "${PersianTextNormalizer.toPersianDigits(session.startTime)} – ${PersianTextNormalizer.toPersianDigits(session.endTime)}",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 Icons.Default.MeetingRoom,
                                 null,
@@ -1393,6 +1393,7 @@ fun TaskEditDialog(
     var title by remember { mutableStateOf("") }
     var deadline by remember { mutableStateOf("") }
 
+    var voiceStatus by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("وظیفه جدید") },
@@ -1402,6 +1403,8 @@ fun TaskEditDialog(
                     value = title,
                     onValueChange = { title = it },
                     label = { Text("عنوان وظیفه *") },
+                    supportingText = { Text(voiceStatus) },
+                    trailingIcon = { VoiceInput({ voiceStatus = it }) { title = "$title $it".trim() } },
                     placeholder = { Text("تمرین فصل ۴، مطالعه خلاصه") },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),

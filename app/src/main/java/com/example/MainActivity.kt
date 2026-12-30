@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import com.example.widget.ScheduleWidgetProvider
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -33,6 +34,9 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Today
+import androidx.compose.material.icons.filled.GraphicEq
+import com.example.lecture.LectureScreen
+import com.example.lecture.LectureService
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -84,6 +88,7 @@ enum class Screen {
     COURSES,
     CALENDAR,
     UPCOMING,
+    LECTURES,
     SETTINGS,
     COURSE_DETAIL,
     COMPARISON,
@@ -96,6 +101,7 @@ private val MAIN_TAB_ORDER = listOf(
     Screen.COURSES,
     Screen.CALENDAR,
     Screen.UPCOMING,
+    Screen.LECTURES,
     Screen.SETTINGS
 )
 
@@ -104,6 +110,7 @@ private val BOTTOM_TABS = listOf(
     BottomTab("درس‌ها", Icons.Default.School, "nav_courses"),
     BottomTab("تقویم", Icons.Default.CalendarMonth, "nav_calendar"),
     BottomTab("نزدیک", Icons.Default.NotificationsActive, "nav_upcoming"),
+    BottomTab("جزوه", Icons.Default.GraphicEq, "nav_lectures"),
     BottomTab("تنظیمات", Icons.Default.Settings, "nav_settings")
 )
 
@@ -125,8 +132,17 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             MyApplicationTheme(themeMode = themeMode) {
+                androidx.compose.runtime.SideEffect {
+                    val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                    controller.isAppearanceLightStatusBars = themeMode == "LIGHT"
+                    controller.isAppearanceLightNavigationBars = themeMode == "LIGHT"
+                }
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    ScheduleApp(viewModel)
+                    val widgetDay = remember {
+                        intent.takeIf { it.action == ScheduleWidgetProvider.OPEN }
+                            ?.getLongExtra(ScheduleWidgetProvider.DATE, 0L)?.takeIf { it in 2400000L..2600000L }
+                    }
+                    ScheduleApp(viewModel, widgetDay, intent.action == LectureService.OPEN)
                 }
             }
         }
@@ -162,9 +178,10 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
-fun ScheduleApp(viewModel: MainViewModel) {
+fun ScheduleApp(viewModel: MainViewModel, widgetDay: Long? = null, openLecture: Boolean = false) {
+    var requestedDay by remember { mutableStateOf(widgetDay) }
     val context = LocalContext.current
-    var currentScreen by remember { mutableStateOf(Screen.TODAY) }
+    var currentScreen by remember { mutableStateOf(if (openLecture) Screen.LECTURES else Screen.TODAY) }
     var previousScreen by remember { mutableStateOf(Screen.TODAY) }
     var selectedCourseForDetail by remember { mutableStateOf<ScheduleClass?>(null) }
     var coursesTab by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -267,9 +284,10 @@ fun ScheduleApp(viewModel: MainViewModel) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground,
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
-                if (isMainTab && currentScreen != Screen.SETTINGS) {
+                if (isMainTab && currentScreen != Screen.SETTINGS && currentScreen != Screen.LECTURES) {
                     val title = when (currentScreen) {
                         Screen.TODAY -> "امروز"
                         Screen.COURSES -> "درس‌ها و کلاس‌ها"
@@ -352,6 +370,8 @@ fun ScheduleApp(viewModel: MainViewModel) {
                             ) { tab ->
                                 when (tab) {
                                     Screen.TODAY -> TodayScreen(
+                                        initialDay = requestedDay,
+                                        onInitialDayShown = { requestedDay = null },
                                         myClasses = mySchedule?.classes.orEmpty(),
                                         universitySchedule = universitySchedule,
                                         events = allEvents,
@@ -403,6 +423,9 @@ fun ScheduleApp(viewModel: MainViewModel) {
                                         onOpenCourseDetail = openCourseDetail
                                     )
 
+                                    Screen.LECTURES -> if (currentScreen == Screen.LECTURES) {
+                                        LectureScreen(mySchedule?.classes.orEmpty())
+                                    }
                                     Screen.SETTINGS -> SettingsScreen(
                                         sourceUrl = sourceUrl,
                                         themeMode = themeMode,

@@ -23,7 +23,8 @@ data class JalaliDate(
 
 data class EducationalWeekConfig(
     val referenceJdn: Long = PersianCalendarHelper.getTodayJdn(),
-    val referenceWeekNumber: Int = 1
+    val referenceWeekNumber: Int = 1,
+    val configured: Boolean = true
 ) {
     fun getWeekForDate(jdn: Long): Int =
         PersianCalendarHelper.calculateEducationalWeek(referenceJdn, referenceWeekNumber, jdn)

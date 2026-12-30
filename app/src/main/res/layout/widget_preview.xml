@@ -1,0 +1,25 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:layoutDirection="rtl" android:background="@drawable/widget_background"
+    android:padding="12dp" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="44dp"
+        android:gravity="center_vertical" android:orientation="horizontal">
+        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/widget_right" />
+        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:text="شنبه، ۱۲ مهر" android:textStyle="bold" android:textColor="#F3F5F7" android:gravity="center" />
+        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/widget_left" />
+        <ImageView android:layout_width="34dp" android:layout_height="34dp" android:padding="7dp"
+            android:src="@drawable/widget_refresh" android:background="@drawable/widget_row" />
+    </LinearLayout>
+    <include layout="@layout/widget_session" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:background="@drawable/widget_row"
+        android:layout_marginTop="6dp" android:padding="12dp" android:gravity="center_vertical">
+        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:text="شبکه‌های کامپیوتری&#10;سایت ۳" android:textColor="#F3F5F7" android:textSize="13sp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="۱۴:۰۰ – ۱۷:۰۰" android:textDirection="ltr" android:textColor="#F3F5F7" android:textSize="13sp" />
+    </LinearLayout>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="هفتهٔ ۴  ·  زوج" android:textColor="#ADB4BF" android:padding="8dp" android:textSize="12sp" />
+</LinearLayout>

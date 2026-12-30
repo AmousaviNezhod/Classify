@@ -248,6 +248,7 @@ object JsonScheduleParser {
                 put("group", session.groupCode)
                 put("name", session.courseName)
                 put("units", session.units)
+                if (session.notes.isNotBlank()) put("notes", session.notes)
                 put("professor", session.teacher)
                 put("schedule", JSONArray().put(JSONObject().apply {
                     put("day", session.dayOfWeek)
@@ -282,7 +283,7 @@ object JsonScheduleParser {
         val courseCode = obj.optString("code", obj.optString("courseCode", obj.optString("کد درس", "")))
         val group = obj.optString("group", obj.optString("groupCode", obj.optString("گروه", "1")))
         val teacher = obj.optString("professor", obj.optString("teacher", obj.optString("instructor", obj.optString("استاد", ""))))
-        val units = obj.optInt("units", obj.optInt("واحد", 2))
+        val units = obj.optInt("units", obj.optInt("واحد", 0))
         val courseClassroom = obj.optString("classroom", obj.optString("room", obj.optString("کلاس", "")))
         val notes = obj.optString("notes", obj.optString("توضیحات", ""))
 
@@ -300,7 +301,7 @@ object JsonScheduleParser {
 
                 list.add(
                     ScheduleClass(
-                        id = "${scheduleId}_${classesIdCounter++}",
+                        id = "${scheduleId}_${classesIdCounter.getAndIncrement()}",
                         scheduleId = scheduleId,
                         courseName = PersianTextNormalizer.normalizeCourseName(courseName),
                         courseCode = PersianTextNormalizer.toAsciiDigits(courseCode),
@@ -339,7 +340,7 @@ object JsonScheduleParser {
 
         return listOf(
             ScheduleClass(
-                id = "${scheduleId}_${classesIdCounter++}",
+                id = "${scheduleId}_${classesIdCounter.getAndIncrement()}",
                 scheduleId = scheduleId,
                 courseName = PersianTextNormalizer.normalizeCourseName(courseName),
                 courseCode = PersianTextNormalizer.toAsciiDigits(courseCode),
@@ -357,5 +358,5 @@ object JsonScheduleParser {
         )
     }
 
-    private var classesIdCounter = 1L
+    private val classesIdCounter = java.util.concurrent.atomic.AtomicLong(1L)
 }

@@ -1,0 +1,35 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_item" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layoutDirection="rtl" android:paddingTop="4dp" android:paddingBottom="2dp">
+    <LinearLayout android:id="@+id/widget_card" android:orientation="horizontal"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:background="@drawable/widget_row" android:gravity="center_vertical"
+        android:paddingStart="13dp" android:paddingEnd="13dp" android:paddingTop="6dp" android:paddingBottom="6dp">
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:orientation="vertical" android:layout_marginEnd="6dp">
+            <TextView android:id="@+id/widget_course_title"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="مدارهای الکتریکی" android:textSize="14sp" android:textStyle="bold"
+                android:textColor="#F3F5F7" android:maxLines="2" android:ellipsize="end" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center_vertical" android:orientation="horizontal">
+                <ImageView android:id="@+id/widget_pin" android:layout_width="13dp" android:layout_height="13dp"
+                    android:src="@drawable/widget_pin" android:layout_marginEnd="3dp" android:importantForAccessibility="no" />
+                <TextView android:id="@+id/widget_classroom"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="کلاس ۳۰۱" android:textSize="12sp" android:textColor="#ADB4BF"
+                    android:maxLines="2" android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:orientation="vertical" android:gravity="end">
+            <TextView android:id="@+id/widget_time"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textDirection="ltr" android:text="۱۰:۰۰ – ۱۲:۰۰" android:textSize="13sp"
+                android:textColor="#F3F5F7" android:textStyle="bold" android:maxLines="1" />
+            <TextView android:id="@+id/widget_badge"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="کلاس بعدی" android:textSize="11sp" android:textColor="#ADB4BF" android:maxLines="1" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

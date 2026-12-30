@@ -46,14 +46,11 @@ object ScheduleOfferingIdentity {
                 return@mapNotNull null
             }
 
-            val offeringExplicitTheory = offering.notes.contains("نظری") || offering.notes.contains("تئوری")
-            val candidateExplicitTheory = candidate.notes.contains("نظری") || candidate.notes.contains("تئوری")
-            val offeringExplicitPractical = offering.notes.contains("عملی") || offering.notes.contains("کارگاه") || offering.notes.contains("آزمایشگاه") || offering.durationMinutes >= 180
-            val candidateExplicitPractical = candidate.notes.contains("عملی") || candidate.notes.contains("کارگاه") || candidate.notes.contains("آزمایشگاه") || candidate.durationMinutes >= 180
-
-            // Theoretical sessions must never match practical sessions or borrow workshop rooms
-            if (offeringExplicitTheory && candidateExplicitPractical) return@mapNotNull null
-            if (offeringExplicitPractical && candidateExplicitTheory) return@mapNotNull null
+            if (offering.conflictsWithWeek(candidate)) return@mapNotNull null
+            // A short lab is possible. Only explicit session labels rule out the other type.
+            fun explicit(c: ScheduleClass) = listOf("نظری", "تئوری", "عملی", "کارگاه", "آزمایشگاه", "سایت").any { it in c.notes }
+            if (offering.isPractical != candidate.isPractical &&
+                (explicit(offering) || explicit(candidate) && offering.isPractical)) return@mapNotNull null
 
             var score = if (sameCode) 100 else nameScore
             if (exactTime) score += 40 else if (timeOverlap) score += 25

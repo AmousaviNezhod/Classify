@@ -1,5 +1,8 @@
 package com.example.ui.home
 
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -126,15 +129,18 @@ fun HomeScreen(
     }
 
     val pane = internalTab.coerceIn(0, 2)
-    val selectedCatalogOfferingKeys = remember(mySchedule?.classes, universitySchedule?.classes) {
-        val catalog = universitySchedule?.classes.orEmpty()
-        if (catalog.isEmpty()) emptySet()
-        else {
-            val catalogByDay = catalog.groupBy { it.dayIndex }
-            mySchedule?.classes.orEmpty().mapNotNull { selected ->
-                val dayCatalog = catalogByDay[selected.dayIndex].orEmpty()
-                ScheduleOfferingIdentity.findCatalogMatch(selected, dayCatalog)?.let(ScheduleOfferingIdentity::key)
-            }.toSet()
+    val selectedCatalogOfferingKeys by produceState<Set<String>>(emptySet(), pane, mySchedule, universitySchedule) {
+        if (pane != 1) return@produceState
+        value = withContext(Dispatchers.Default) {
+            val catalog = universitySchedule?.classes.orEmpty()
+            if (catalog.isEmpty()) emptySet()
+            else {
+                val catalogByDay = catalog.groupBy { it.dayIndex }
+                mySchedule?.classes.orEmpty().mapNotNull { selected ->
+                    val dayCatalog = catalogByDay[selected.dayIndex].orEmpty()
+                    ScheduleOfferingIdentity.findCatalogMatch(selected, dayCatalog)?.let(ScheduleOfferingIdentity::key)
+                }.toSet()
+            }
         }
     }
     val changeTab: (Int) -> Unit = { index ->
@@ -171,10 +177,12 @@ fun HomeScreen(
 
     preview?.let { imported ->
         val catalog = universitySchedule?.classes.orEmpty()
-        val previewItems = remember(imported, catalog) {
+        val previewItems by produceState<List<ScheduleClass>>(emptyList(), imported, catalog) {
+            value = withContext(Dispatchers.Default) {
             imported.classes
                 .map { ScheduleOfferingIdentity.enrichFromCatalog(it, catalog) }
                 .distinctBy(ScheduleOfferingIdentity::key)
+            }
         }
         AlertDialog(
             onDismissRequest = { preview = null },
@@ -208,7 +216,7 @@ fun HomeScreen(
         // varying length inside one segmented control only stay readable if they
         // keep a similar width.
         SegmentedTabs(
-            labels = listOf("درس‌های من", "همهٔ کلاس‌ها", "افزودن"),
+            labels = listOf("درس‌های من", "دانشگاه", "ورود فایل"),
             selectedIndex = pane,
             onSelect = { changeTab(it) },
             modifier = Modifier
@@ -305,13 +313,10 @@ private fun MyCoursesPane(
     onOpenCourseDetail: (ScheduleClass) -> Unit,
     onEdit: () -> Unit
 ) {
-    val courses = remember(schedule, universitySchedule) {
-        val catalogClasses = universitySchedule?.classes.orEmpty()
-        val catalogByDay = catalogClasses.groupBy { it.dayIndex }
-        schedule?.classes.orEmpty().map { own ->
-            own to ScheduleOfferingIdentity.enrichFromCatalog(own, catalogByDay[own.dayIndex].orEmpty())
-        }.distinctBy { it.first.semanticKey }
-            .sortedWith(compareBy({ it.second.dayIndex }, { it.second.startTime }))
+    // MainViewModel already matched rooms on Dispatchers.Default. Keep every session.
+    val courses = remember(schedule) {
+        schedule?.classes.orEmpty().distinctBy(ScheduleOfferingIdentity::key)
+            .sortedWith(compareBy({ it.dayIndex }, { it.startTime }))
     }
 
     val hasCatalog = universitySchedule?.classes?.isNotEmpty() == true
@@ -435,12 +440,12 @@ private fun MyCoursesPane(
                     }
                 }
 
-                items(courses, key = { ScheduleOfferingIdentity.key(it.first) }) { (original, display) ->
+                items(courses, key = ScheduleOfferingIdentity::key) { original ->
                     // animateItem keeps the list readable while a course is added or
                     // removed: the remaining cards slide instead of jumping.
                     Box(Modifier.animateItem()) {
                         OfferingCard(
-                            course = display,
+                            course = original,
                             actionLabel = "حذف",
                             onAction = { onRemove(original) },
                             onClick = { onOpenCourseDetail(original) }
@@ -465,12 +470,25 @@ private fun CatalogPane(
     selectedOfferingKeys: Set<String>
 ) {
     val catalogClasses = schedule?.classes.orEmpty()
-    val searchableCatalog = remember(catalogClasses) {
-        catalogClasses
-            .map { course -> Triple(course, ScheduleOfferingIdentity.key(course), ScheduleOfferingIdentity.searchText(course)) }
-            .sortedWith(compareBy({ it.first.dayIndex }, { it.first.startTime }, { it.first.courseName }, { it.first.groupCode }))
+    var pending by remember { mutableStateOf<ScheduleClass?>(null) }
+    pending?.let { course ->
+        MeetingDialog(course, { pending = null }) {
+            pending = null
+            onAdd(it)
+        }
     }
-    var selectedDayFilter by remember { mutableStateOf<Int?>(null) }
+    val searchableCatalog by produceState<List<Triple<ScheduleClass, String, String>>>(emptyList(), catalogClasses) {
+        value = withContext(Dispatchers.Default) {
+            catalogClasses
+                .map { course -> Triple(course, ScheduleOfferingIdentity.key(course), ScheduleOfferingIdentity.searchText(course)) }
+                .distinctBy { it.second }
+                .sortedWith(compareBy({ it.first.dayIndex }, { it.first.startTime }, { it.first.courseName }, { it.first.groupCode }))
+        }
+    }
+    var selectedDayFilter by remember(catalogClasses) {
+        val today = PersianCalendarHelper.getDayOfWeekIndex(PersianCalendarHelper.getTodayJdn())
+        mutableStateOf<Int?>(if (searchQuery.isNotBlank()) null else catalogClasses.firstOrNull { it.dayIndex == today }?.dayIndex ?: catalogClasses.minOfOrNull { it.dayIndex })
+    }
     var selectedParityFilter by remember { mutableStateOf<String?>(null) }
     var settledSearchQuery by remember { mutableStateOf(searchQuery) }
 
@@ -510,15 +528,10 @@ private fun CatalogPane(
     }
 
     Column(Modifier.fillMaxSize()) {
-        // Status of Days' PDFs
-        if (dayAvailability.isNotEmpty()) {
-            DayPdfStatusCard(dayAvailability, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        }
-
         // Search Input
         OutlinedTextField(
             value = searchQuery,
-            onValueChange = onSearch,
+            onValueChange = { if (searchQuery.isBlank()) selectedDayFilter = null; onSearch(it) },
             placeholder = { Text("جستجوی نام درس، استاد، کد، گروه، مکان یا روز...") },
             leadingIcon = { Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.primary) },
             singleLine = true,
@@ -554,8 +567,8 @@ private fun CatalogPane(
             parityOptions.forEach { (key, label) ->
                 val isSelected = selectedParityFilter == key
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    shape = RoundedCornerShape(24.dp),
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                     border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
                     modifier = Modifier.clickable { selectedParityFilter = key }
                 ) {
@@ -563,13 +576,18 @@ private fun CatalogPane(
                         text = label,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)
                     )
                 }
             }
         }
 
+        var limit by remember(settledSearchQuery, selectedDayFilter, selectedParityFilter) { mutableIntStateOf(24) }
+        if (searchableCatalog.isEmpty()) {
+            androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+            return@Column
+        }
         // Filter Offerings
         val offerings = remember(searchableCatalog, settledSearchQuery, selectedDayFilter, selectedParityFilter) {
             val query = PersianTextNormalizer.toAsciiDigits(PersianTextNormalizer.normalizeText(settledSearchQuery)).lowercase(Locale.ROOT)
@@ -577,8 +595,8 @@ private fun CatalogPane(
                 val matchesQuery = query.isBlank() || searchableText.contains(query)
                 val matchesDay = selectedDayFilter == null || course.dayIndex == selectedDayFilter
                 val matchesParity = when (selectedParityFilter) {
-                    "زوج" -> course.parity.contains("زوج") || course.parity.isBlank()
-                    "فرد" -> course.parity.contains("فرد") || course.parity.isBlank()
+                    "زوج" -> course.isValidForWeek(2)
+                    "فرد" -> course.isValidForWeek(1)
                     else -> true
                 }
                 matchesQuery && matchesDay && matchesParity
@@ -597,15 +615,18 @@ private fun CatalogPane(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(offerings, key = { it.second }) { (course, offeringKey, _) ->
+            items(offerings.take(limit), key = { it.second }) { (course, offeringKey, _) ->
                 val selected = offeringKey in selectedOfferingKeys
                 OfferingCard(
                     course = course,
                     actionLabel = if (selected) "افزوده شد" else "افزودن",
-                    onAction = { if (!selected) onAdd(course) },
+                    onAction = { if (!selected) pending = course },
                     isSelected = selected,
                     onClick = { onOpenCourseDetail(course) }
                 )
+            }
+            if (limit < offerings.size) item {
+                TextButton(onClick = { limit += 24 }, modifier = Modifier.fillMaxWidth()) { Text("نمایش کلاس‌های بیشتر") }
             }
             if (offerings.isEmpty()) {
                 item {
@@ -841,6 +862,7 @@ private fun OfferingCard(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         buildList {
+                            if (course.sessionTypeLabel.isNotBlank()) add(course.sessionTypeLabel)
                             if (course.courseCode.isNotBlank()) add("کد ${PersianTextNormalizer.toPersianDigits(course.courseCode)}")
                             if (course.groupCode.isNotBlank()) add("گروه ${PersianTextNormalizer.toPersianDigits(course.groupCode)}")
                             if (course.units > 0) add("${PersianTextNormalizer.toPersianDigits(course.units.toString())} واحد")
@@ -920,6 +942,7 @@ private fun OfferingCard(
                     val parityText = when {
                         course.parity.contains("زوج") -> "هفته زوج"
                         course.parity.contains("فرد") -> "هفته فرد"
+                        course.parity.isBlank() -> "تکرار نامشخص"
                         else -> "تمام هفته‌ها"
                     }
                     val isEven = course.parity.contains("زوج")
@@ -954,5 +977,55 @@ private fun DividerLabel(label: String) {
         Surface(Modifier.weight(1f).height(1.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)) {}
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 10.dp))
         Surface(Modifier.weight(1f).height(1.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)) {}
+    }
+}
+
+
+@Composable
+private fun MeetingDialog(course: ScheduleClass, close: () -> Unit, save: (ScheduleClass) -> Unit) {
+    var repeat by remember { mutableStateOf(course.parity.takeIf { it in listOf("زوج", "فرد", "هفتگی") }) }
+    var kind by remember { mutableStateOf(if (course.isPractical) "عملی" else "نظری") }
+    var group by remember { mutableStateOf(course.groupCode) }
+    var units by remember { mutableStateOf(course.units.takeIf { it > 0 }?.toString().orEmpty()) }
+    var teacher by remember { mutableStateOf(course.teacher) }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(course.courseName) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(PersianTextNormalizer.toPersianDigits("${course.dayOfWeek}  ·  ${course.startTime} تا ${course.endTime}"))
+                Text("این جلسه چه هفته‌هایی برگزار می‌شود؟", fontWeight = FontWeight.Bold)
+                ChoiceRow(listOf("هفتگی", "زوج", "فرد"), repeat) { repeat = it }
+                Text("نوع جلسه", fontWeight = FontWeight.Bold)
+                ChoiceRow(listOf("نظری", "عملی"), kind) { kind = it }
+                OutlinedTextField(teacher, { teacher = it }, label = { Text("استاد") }, singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(group, { group = it }, Modifier.weight(1f), label = { Text("گروه") }, singleLine = true)
+                    OutlinedTextField(units, { units = PersianTextNormalizer.toAsciiDigits(it).filter(Char::isDigit).take(2) },
+                        Modifier.weight(1f), label = { Text("واحد") }, singleLine = true)
+                }
+                Text("برای جلسهٔ دیگر همین درس، زمان آن را جداگانه انتخاب کن.", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            Button(enabled = repeat != null, onClick = {
+                save(course.copy(parity = repeat.orEmpty(), notes = kind, groupCode = group.trim(),
+                    teacher = teacher.trim(), units = units.toIntOrNull() ?: 0))
+            }) { Text("افزودن به برنامه") }
+        },
+        dismissButton = { TextButton(onClick = close) { Text("انصراف") } }
+    )
+}
+
+@Composable
+private fun ChoiceRow(options: List<String>, current: String?, select: (String) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        options.forEach { option ->
+            Surface(onClick = { select(option) }, modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(20.dp),
+                color = if (option == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant) {
+                Text(option, Modifier.padding(vertical = 12.dp), textAlign = TextAlign.Center)
+            }
+        }
     }
 }

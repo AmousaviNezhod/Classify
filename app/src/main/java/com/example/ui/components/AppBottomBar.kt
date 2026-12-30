@@ -68,16 +68,16 @@ fun AppBottomBar(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(34.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
         tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.75f))
+        shadowElevation = 8.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(62.dp)
+                .height(66.dp)
                 .padding(6.dp)
         ) {
             val slotWidth = if (tabs.isEmpty()) maxWidth else maxWidth / tabs.size
@@ -100,7 +100,7 @@ fun AppBottomBar(
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(28.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
                     tonalElevation = 0.dp,
                     border = BorderStroke(
@@ -136,7 +136,7 @@ fun AppBottomBar(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxSize()
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(28.dp))
                             .clickable(
                                 interactionSource = interaction,
                                 indication = null

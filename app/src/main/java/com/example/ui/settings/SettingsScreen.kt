@@ -213,6 +213,25 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        OutlinedButton(
+            onClick = {
+                val widgets = android.appwidget.AppWidgetManager.getInstance(context)
+                val provider = android.content.ComponentName(context, com.example.widget.ScheduleWidgetProvider::class.java)
+                val requested = android.os.Build.VERSION.SDK_INT >= 26 && widgets.isRequestPinAppWidgetSupported &&
+                    widgets.requestPinAppWidget(provider, null, null)
+                if (!requested) android.widget.Toast.makeText(context,
+                    "صفحهٔ اصلی را لمس طولانی کن و از بخش ویجت‌ها Classify را انتخاب کن.",
+                    android.widget.Toast.LENGTH_LONG).show()
+            },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            Icon(Icons.Default.Event, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("افزودن ویجت برنامهٔ روزانه")
+        }
+        Spacer(Modifier.height(16.dp))
+
         // 2. Data Source Section
         SectionTitle(title = "منبع داده دانشگاه", icon = Icons.Default.Language)
         Card(
@@ -708,7 +727,7 @@ fun SettingsScreen(
             onDismissRequest = { showResetConfirmDialog = false },
             title = { Text("بازنشانی کلی اطلاعات") },
             text = {
-                Text("آیا از پاک کردن تمامی فایل‌های برنامه، فایل‌های PDF ذخیره شده و تنظیمات اطمینان دارید؟")
+                Text("برنامهٔ درسی، وظایف، رویدادها، یادداشت‌ها، PDFها و تنظیمات پاک شوند؟ صدا و متن جلسه‌ها در بخش جزوه باقی می‌مانند.")
             },
             confirmButton = {
                 Button(

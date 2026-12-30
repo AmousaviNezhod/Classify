@@ -176,6 +176,7 @@ object ScheduleComparator {
                 return@mapNotNull null
             }
 
+            if (target.conflictsWithWeek(cand)) return@mapNotNull null
             val targetIsPractical = target.isPractical
             val candIsPractical = cand.isPractical
             val targetIsTheoretical = target.isTheoretical

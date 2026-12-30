@@ -102,4 +102,21 @@ class ScheduleOfferingIdentityTest {
             assertTrue("Search text did not contain $query", searchable.contains(normalizedQuery))
         }
     }
+    @Test
+    fun oppositeWeekCannotSupplyRoom() {
+        val session = ScheduleClass(courseName = "مدار", dayOfWeek = "شنبه", startTime = "08:00", endTime = "10:00", parity = "زوج")
+        val other = session.copy(parity = "فرد", classroom = "102")
+        assertEquals(null, ScheduleOfferingIdentity.findCatalogMatch(session, listOf(other)))
+        assertTrue(session.isValidForWeek(4) && !session.isValidForWeek(5))
+    }
+
+    @Test
+    fun shortPracticalAndLongTheorySurviveExport() {
+        val lab = ScheduleClass(courseName = "مدار", dayOfWeek = "شنبه", startTime = "08:00", endTime = "09:30", notes = "عملی", parity = "فرد")
+        val lecture = lab.copy(startTime = "10:00", endTime = "13:00", notes = "نظری", parity = "زوج")
+        val schedule = com.example.domain.model.NormalizedSchedule(classes = listOf(lab, lecture))
+        val sessions = JsonScheduleParser.parse(JsonScheduleParser.toUnitSelectionJson(schedule)).getOrThrow().classes
+        assertTrue(sessions.single { it.parity == "فرد" }.isPractical)
+        assertTrue(!sessions.single { it.parity == "زوج" }.isPractical)
+    }
 }
